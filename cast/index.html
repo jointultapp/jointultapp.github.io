@@ -10,7 +10,8 @@
   The Google Cast receiver of Tult: a Chromecast or an Android TV opens this page when a phone
   casts a darts game to it. The phone sends the board as it stands at every change (the app's
   src/features/cast/board-snapshot.ts) on the namespace below; this page only draws it, in big,
-  to be read from across the room. Opened in a browser with ?demo, it draws a sample board.
+  to be read from across the room. Opened in a browser with ?demo, it draws a sample board
+  (options in docs/CAST.md). It reads boards of version 1 and 2 (2 only adds to 1).
 -->
 <script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
 <style>
@@ -129,10 +130,28 @@ body.netlify-badge #app { padding-bottom: calc(64px + 1.5vh); }
 .crowd .visit .who { font-size: 2.8vh; }
 .crowd .sides { gap: 1.6vh 1.2vw; }
 
-.callout { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; pointer-events: none; background: rgba(22, 23, 27, 0.35); }
-.callout div { background: var(--surface); box-shadow: var(--raised); border-radius: 5vh; padding: 5vh 6vw; text-align: center; animation: pop 220ms cubic-bezier(.23, 1, .32, 1); }
-.callout h2 { font-family: var(--display); font-weight: 900; font-size: 16vh; line-height: 1; color: var(--accent); letter-spacing: -0.03em; }
-.callout p { font-weight: 700; font-size: 4vh; color: var(--text-2); margin-top: 1.5vh; }
+.checkout.hint { color: var(--text-2); white-space: normal; }
+/* The side in front: a crown before its name, gold as on the phone (the ink on the thrower's card). */
+.crown { width: calc(var(--u) * 4vh); height: calc(var(--u) * 4vh); flex: none; fill: var(--gold); }
+.side.current .crown { fill: var(--ink, #fff); }
+/* The clocks in the header: the turn's countdown (red near and at zero), the time played alone. */
+.clocks { display: flex; gap: 1vw; align-items: center; }
+.clock { display: inline-flex; align-items: center; gap: 0.6vw; font-family: var(--display); font-weight: 900; font-size: 4.4vh; font-variant-numeric: tabular-nums; background: var(--surface-alt); border-radius: 99px; padding: 0.6vh 1.4vw; }
+.clock svg { width: 3.4vh; height: 3.4vh; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.clock.played { color: var(--text-2); }
+.clock.low { color: var(--danger); background: #FBE3E3; }
+.clock.over { color: #fff; background: var(--danger); }
+
+/* A message of the game (a callout, a surprise): in the flow in place of the visit bar, never over the scores. */
+.moment { background: var(--surface); box-shadow: var(--raised); border-radius: 3vh; padding: 2vh 3vw; display: flex; align-items: center; justify-content: center; gap: 3vw; text-align: center; }
+/* Grows in once, when it comes: the boards drawn while it stays leave it still. */
+.moment.fresh { animation: pop 220ms cubic-bezier(.23, 1, .32, 1); }
+.moment h2 { font-family: var(--display); font-weight: 900; font-size: 13vh; line-height: 1; color: var(--accent); letter-spacing: -0.03em; white-space: nowrap; }
+.moment h2.title { font-size: 7vh; color: var(--text); white-space: normal; }
+.moment p { font-weight: 700; font-size: 4.4vh; color: var(--text-2); max-width: 50vw; }
+.crowd .moment h2 { font-size: 9vh; }
+.crowd .moment h2.title { font-size: 5vh; }
+.crowd .moment p { font-size: 3.4vh; }
 /* A small grow only, never a fade: a slow Chromecast could leave the card half-transparent. */
 @keyframes pop { from { transform: scale(0.92); } to { transform: scale(1); } }
 
@@ -163,18 +182,25 @@ body.live #app { display: none; }
   <clipPath id="crack-left" clipPathUnits="userSpaceOnUse"><polygon points="0,0 12.8,0 10.6,10.4 13.4,13.2 11.2,24 0,24"/></clipPath>
   <clipPath id="crack-right" clipPathUnits="userSpaceOnUse"><polygon points="12.8,0 24,0 24,24 11.2,24 13.4,13.2 10.6,10.4"/></clipPath>
 </defs></svg>
-<div id="app"><div class="idle"><h1>Tult<b>.</b></h1><p>En attente de la partie…</p></div></div>
+<div id="app"><div class="idle"><h1>Tult<b>.</b></h1><p id="waiting">En attente de la partie…</p></div></div>
 <iframe id="live" title="Tult" allow="autoplay; screen-wake-lock"></iframe>
 <!-- Keeps the TV awake (see keepAwake): two black pixels, muted, on a loop. Visible on purpose: a
      browser pauses a muted video it can't see. -->
 <video id="awake" src="veille.mp4" muted loop playsinline autoplay aria-hidden="true"
   style="position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0.02;pointer-events:none"></video>
 <script>
-// The board sent by the phone (BoardSnapshot, v1), and when its callout should fade.
+// The board sent by the phone (BoardSnapshot, v1 or v2: v2 only adds to v1), and the message showing.
 var NAMESPACE = 'urn:x-cast:app.tult.board';
 var CALLOUT_MS = 2400;
 var shown = null;
-var calloutTimer = null;
+/** The message on the TV now ({ id, word, style, caption, ms }) and when it goes; the ids already shown. */
+var moment = null;
+var momentTimer = null;
+var seenMoments = {};
+var drawnMoment = null;
+/** The phone's clock minus the TV's, from the time each message was sent: the clocks run on the phone's time. */
+var phoneOffset = 0;
+var EN = /^en/i.test(navigator.language || '');
 /** The players' photos the phone sent, by their key on the board: they come once, apart from it. */
 var photos = {};
 
@@ -227,6 +253,8 @@ function heartHtml(full) {
     '<g clip-path="url(#crack-left)" transform="translate(-0.9 0.3) rotate(-9 12 20)"><path d="' + HEART + '"/></g>' +
     '<g clip-path="url(#crack-right)" transform="translate(0.9 0.3) rotate(9 12 20)"><path d="' + HEART + '"/></g></svg>';
 }
+/** The crown of the side in front (Material Symbols' « crown », as on the phone). */
+var CROWN = '<svg class="crown" viewBox="0 -960 960 960" aria-hidden="true"><path d="M200-160v-80h560v80H200Zm0-140-51-321q-2 0-4.5.5t-4.5.5q-25 0-42.5-17.5T80-680q0-25 17.5-42.5T140-740q25 0 42.5 17.5T200-680q0 7-1.5 13t-3.5 11l125 56 125-171q-11-8-18-21t-7-28q0-25 17.5-42.5T480-880q25 0 42.5 17.5T540-820q0 15-7 28t-18 21l125 171 125-56q-2-5-3.5-11t-1.5-13q0-25 17.5-42.5T820-740q25 0 42.5 17.5T880-680q0 25-17.5 42.5T820-620q-2 0-4.5-.5t-4.5-.5l-51 321H200Z"/></svg>';
 var SKULL = '<svg viewBox="0 0 24 24"><path d="M8 20v2h8v-2"/><path d="M12.5 17l-.5-1-.5 1h1z"/><path d="M16 20a2 2 0 0 0 1.56-3.25 8 8 0 1 0-11.12 0A2 2 0 0 0 8 20"/><circle cx="9" cy="12" r="1.2"/><circle cx="15" cy="12" r="1.2"/></svg>';
 /** A Cricket mark: nothing, a stroke, a cross, a cross in a circle (closed). */
 function markHtml(m) {
@@ -319,14 +347,15 @@ function sideHtml(s, n, b) {
   // The ring of the side at the oche takes its ink: in its own colour, it would melt into the card.
   var ring = ringHtml(s.finish, current ? ink : s.color);
   var dot = '<div class="dot' + (photo ? ' face' : '') + '" style="background:' + esc(s.color) + '">' + face + ring + '</div>';
-  var tag = s.out ? '<span class="tag out">' + esc((b.labels && b.labels.eliminated) || 'Hors jeu') + '</span>'
-    : current ? '<span class="tag">À toi</span>'
-    : s.place ? '<span class="place">' + s.place + (s.place === 1 ? 're' : 'e') + '</span>' : '';
+  var tag = s.out ? '<span class="tag out">' + esc((b.labels && b.labels.eliminated) || (EN ? 'Out' : 'Hors jeu')) + '</span>'
+    : current ? '<span class="tag">' + esc((b.labels && b.labels.yourTurn) || (EN ? 'Your turn' : 'À toi')) + '</span>'
+    : s.place ? '<span class="place">' + esc(s.placeText || (s.place + (EN ? '' : s.place === 1 ? 're' : 'e'))) + '</span>' : '';
+  var crown = s.leader ? CROWN : '';
   var row = gameRowHtml(s, b);
   // Killer: the side's number in big (the hearts say the lives); elsewhere the game's own figure.
   var figure = s.lives && s.number != null ? String(s.number) : s.figure;
   return '<div class="side' + (current ? ' current' : '') + (s.out ? ' out' : '') + '" style="' + style + '">' +
-    '<div class="top">' + dot + '<div class="name">' + esc(s.name) + '</div>' + tag + '</div>' +
+    '<div class="top">' + dot + crown + '<div class="name">' + esc(s.name) + '</div>' + tag + '</div>' +
     '<div class="figure' + (s.lives && s.killer ? ' killer' : '') + '" style="font-size:calc(var(--u) * ' + figureSize(n, !!row) + 'vh)">' + esc(figure) + '</div>' +
     row +
     extraHtml(s, b) +
@@ -364,7 +393,9 @@ function visitHtml(v) {
     var d = v.darts[i];
     return '<div class="slot' + (d ? ' full' : '') + '">' + (d ? esc(d) : '') + '</div>';
   }).join('');
-  return '<div class="visit"><div class="who">' + esc(v.thrower) + (v.checkout ? '<div class="checkout">' + esc(v.checkout) + '</div>' : '') + '</div>' +
+  // The way to finish, or the phone's line when there is none; neither when the help is hidden on the phone.
+  var help = v.checkout ? '<div class="checkout">' + esc(v.checkout) + '</div>' : v.hint ? '<div class="checkout hint">' + esc(v.hint) + '</div>' : '';
+  return '<div class="visit"><div class="who">' + esc(v.thrower) + help + '</div>' +
     '<div class="slots">' + slots + '</div>' +
     (v.total !== null && v.darts.length ? '<div class="total">' + v.total + '</div>' : '') + '</div>';
 }
@@ -375,35 +406,93 @@ function finalHtml(b) {
   var ratings = f.ratings.map(function (r) {
     return '<div class="rating"><div class="mark">' + esc(r.rating) + '</div><div><div class="who">' + esc(r.name) + '</div><div class="line">' + esc(r.line) + '</div></div></div>';
   }).join('');
-  return '<div class="final"><div class="winner"><div class="over">Victoire</div><h1>' + esc(f.winner) + '</h1>' +
+  var over = f.title || (b.labels && b.labels.victory) || (EN ? 'Victory' : 'Victoire');
+  return '<div class="final"><div class="winner"><div class="over">' + esc(over) + '</div><h1>' + esc(f.winner) + '</h1>' +
     (b.subtitle ? '<div class="sub">' + esc(b.subtitle) + '</div>' : '') + ranking + '</div>' +
     '<div class="ratings">' + ratings + '</div></div>';
 }
 
+/** « 0:23 », « 1:30 », as on the phone. */
+function clockText(seconds) { return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0'); }
+/** The time a clock has run (ms), on the phone's time: what it had, plus the time since it last started. */
+function runMs(c) { return c.elapsedMs + (c.since != null ? Math.max(0, Date.now() + phoneOffset - c.since) : 0); }
+var HOURGLASS = '<svg viewBox="0 0 24 24"><path d="M6 3h12M6 21h12M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9"/></svg>';
+var PAUSED = '<svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg>';
+var CLOCK = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+
+/** The clocks of the header, as the phone's top bar: drawn at each board, then run here (tick). */
+function clocksHtml(b) {
+  var out = '';
+  if (b.timer && typeof b.timer.total === 'number') out += '<span class="clock" id="turn-clock"></span>';
+  if (b.playClock) out += '<span class="clock played" id="play-clock"></span>';
+  return out ? '<div class="clocks">' + out + '</div>' : '';
+}
+
+function tick() {
+  if (!shown) return;
+  var turn = document.getElementById('turn-clock');
+  if (turn && shown.timer) {
+    var left = Math.max(0, Math.ceil(shown.timer.total - runMs(shown.timer) / 1000));
+    var paused = shown.timer.since == null;
+    turn.className = 'clock' + (left === 0 ? ' over' : left <= 5 ? ' low' : '');
+    turn.innerHTML = (paused ? PAUSED : HOURGLASS) + '<span>' + clockText(left) + '</span>';
+  }
+  var played = document.getElementById('play-clock');
+  if (played && shown.playClock) played.innerHTML = CLOCK + '<span>' + clockText(Math.floor(runMs(shown.playClock) / 1000)) + '</span>';
+}
+setInterval(tick, 250);
+
+/**
+ * The message of this board: a v2 phone's `moment`, or a v1 phone's `callout` (shown as before). Each
+ * once: a board sent again with the same one doesn't show it again, and a v2 phone taking it off ends it.
+ */
+function takeMoment(b) {
+  var m = b.moment;
+  if (!m && b.v === 1 && b.callout) m = { id: 'v1:' + b.callout.at, word: b.callout.title, style: 'title', caption: b.callout.detail || '', ms: CALLOUT_MS };
+  if (!m || typeof m.id !== 'string') {
+    // A v2 phone no longer shows it (its time up, a plain dart after a callout): gone here too.
+    if (b.v === 2 && moment) { moment = null; clearTimeout(momentTimer); }
+    return;
+  }
+  if (seenMoments[m.id]) return;
+  seenMoments[m.id] = true;
+  moment = m;
+  clearTimeout(momentTimer);
+  momentTimer = setTimeout(function () { moment = null; if (shown) render(shown); }, Math.min(Math.max(Number(m.ms) || CALLOUT_MS, 1000), 6000));
+}
+
+function momentHtml() {
+  if (!moment) return '';
+  var fresh = drawnMoment !== moment.id;
+  drawnMoment = moment.id;
+  return '<div class="moment' + (fresh ? ' fresh' : '') + '"><h2' + (moment.style === 'title' ? ' class="title"' : '') + '>' + esc(moment.word) + '</h2>' +
+    (moment.caption ? '<p>' + esc(moment.caption) + '</p>' : '') + '</div>';
+}
+
 function render(b) {
-  if (!b || b.v !== 1) return;
+  if (!b || (b.v !== 1 && b.v !== 2) || !Array.isArray(b.sides)) return;
   var app = document.getElementById('app');
   var n = b.sides.length;
   var head = '<div class="head"><div><span class="title">' + esc(b.title) + '</span> <span class="sub">' + esc(b.subtitle) + '</span></div>' +
-    (b.final ? '' : routeHtml(b.route)) + '<div class="brand">Tult<b>.</b></div></div>';
+    (b.final ? '' : routeHtml(b.route)) + (b.final ? '' : clocksHtml(b)) + '<div class="brand">Tult<b>.</b></div></div>';
+  // The message takes the visit bar's place while it shows: the cards fit around it, nothing covers the scores.
+  var foot = moment ? momentHtml() : b.final ? '' : visitHtml(b.visit);
   var body = b.final
     ? finalHtml(b)
-    : '<div class="sides' + (n > 4 ? ' many' : n <= 2 ? ' few' : '') + '" style="grid-template-columns:repeat(' + columns(n) + ',minmax(0,1fr))">' + b.sides.map(function (s) { return sideHtml(s, n, b); }).join('') + '</div>' + visitHtml(b.visit);
+    : '<div class="sides' + (n > 4 ? ' many' : n <= 2 ? ' few' : '') + '" style="grid-template-columns:repeat(' + columns(n) + ',minmax(0,1fr))">' + b.sides.map(function (s) { return sideHtml(s, n, b); }).join('') + '</div>';
   app.className = !b.final && n > 4 ? 'crowd' : '';
-  app.innerHTML = head + body;
-  fit();
-  // A new big moment: shown in large, then gone.
-  if (b.callout && (!shown || !shown.callout || shown.callout.at !== b.callout.at)) {
-    // One at a time: a new moment replaces the one still showing.
-    Array.prototype.forEach.call(document.querySelectorAll('.callout'), function (old) { old.remove(); });
-    var layer = document.createElement('div');
-    layer.className = 'callout';
-    layer.innerHTML = '<div><h2>' + esc(b.callout.title) + '</h2>' + (b.callout.detail ? '<p>' + esc(b.callout.detail) + '</p>' : '') + '</div>';
-    document.body.appendChild(layer);
-    clearTimeout(calloutTimer);
-    calloutTimer = setTimeout(function () { layer.remove(); }, CALLOUT_MS);
-  }
+  app.innerHTML = head + body + foot;
   shown = b;
+  tick();
+  fit();
+}
+
+/** A board from the phone: its clock's gap taken, its message, then drawn. */
+function receiveBoard(b) {
+  if (!b || (b.v !== 1 && b.v !== 2)) return;
+  if (typeof b.sentAt === 'number') phoneOffset = b.sentAt - Date.now();
+  takeMoment(b);
+  render(b);
 }
 
 /** A live code as Tult makes them (K7Q3-2MXA): nothing else goes into the address. */
@@ -442,7 +531,7 @@ function receive(data) {
     return;
   }
   hideLive();
-  render(data);
+  receiveBoard(data);
 }
 
 // Netlify adds its badge as an iframe once its own script has loaded, before or after this one.
@@ -476,6 +565,7 @@ function keepAwake() {
   }
 }
 keepAwake();
+if (EN) document.getElementById('waiting').textContent = 'Waiting for the game…';
 // The fonts arrive after the first board, and a TV can change size: the cards are fitted again.
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
 window.addEventListener('resize', fit);
@@ -498,7 +588,7 @@ if (!demo && window.cast && cast.framework) {
   showLive(decodeURIComponent((location.search.match(/[?&]live=([^&]+)/) || [])[1] || ''));
 } else if (demo) {
   var sample = {
-    v: 1, title: '501', subtitle: 'set 1, manche 2',
+    v: 2, title: '501', subtitle: 'set 1, manche 2',
     sides: [
       { name: 'Alice', color: '#2874CF', figure: '281', detail: '9 fléchettes', legs: '1 manche', current: false, next: false, place: null,
         stats: [{ label: 'Moyenne', value: '48,7' }, { label: 'Fléchettes', value: '42' }], recent: ['45', '60', '81'] },
@@ -508,8 +598,8 @@ if (!demo && window.cast && cast.framework) {
         stats: [{ label: 'Moyenne', value: '39,4' }, { label: 'Fléchettes', value: '42' }], recent: ['26', '41', '45'] },
     ],
     visit: { thrower: 'David', darts: ['T20', '20'], total: 80, checkout: 'T20 · D10' },
-    callout: null, final: null,
-    labels: { recent: 'Dernières volées' },
+    final: null,
+    labels: { recent: 'Dernières volées', yourTurn: 'À toi', victory: 'Victoire' },
   };
   // ?demo&game=killer&n=6: another game, as many sides as asked (2 to 8), to see the board crowded.
   var asked = Number((/[?&]n=(\d)/.exec(location.search) || [])[1]) || 3;
@@ -587,8 +677,24 @@ if (!demo && window.cast && cast.framework) {
     ] };
     sample.subtitle = '';
   }
-  render(sample);
-  if (/callout/.test(location.search)) render(Object.assign({}, sample, { callout: { title: '180', detail: 'David', at: 1 } }));
+  // ?demo&crown: the side in front; ?demo&nohelp: the finish help hidden on the phone; ?demo&hint: no finish.
+  if (/crown/.test(location.search)) sample.sides[0].leader = true;
+  if (/nohelp/.test(location.search) && sample.visit) { sample.visit.checkout = null; sample.visit.hint = null; }
+  if (/hint/.test(location.search) && sample.visit) { sample.visit.checkout = null; sample.visit.hint = 'Encore 131 avant la zone de finish'; }
+  // ?demo&timer (running) or ?demo&timer=paused, ?demo&solo: the clocks, run by this page.
+  var timer = /[?&]timer(=(\w+))?/.exec(location.search);
+  if (timer) sample.timer = { total: 30, elapsedMs: 4000, since: timer[2] === 'paused' ? null : Date.now() };
+  if (/solo/.test(location.search)) sample.playClock = { elapsedMs: 83000, since: Date.now() };
+  sample.sentAt = Date.now();
+  receiveBoard(sample);
+  // ?demo&callout: a v2 message (sent twice: shown once); ?demo&v1callout: an older phone's callout.
+  if (/[?&]callout/.test(location.search)) {
+    var withMoment = Object.assign({}, sample, { moment: { id: 'demo:max', word: '180', style: 'word', caption: 'David', ms: 4000 } });
+    receiveBoard(withMoment);
+    setTimeout(function () { receiveBoard(withMoment); }, 4500);
+  }
+  if (/surprise/.test(location.search)) receiveBoard(Object.assign({}, sample, { moment: { id: 'demo:missed', word: 'RATÉ', style: 'word', caption: 'Ça arrive aux meilleurs.', ms: 6000 } }));
+  if (/v1callout/.test(location.search)) receiveBoard(Object.assign({}, sample, { v: 1, callout: { title: '180', detail: 'David', at: 1 } }));
 }
 </script>
 </body>
