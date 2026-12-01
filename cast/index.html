@@ -131,6 +131,10 @@ body.netlify-badge #app { padding-bottom: calc(64px + 1.5vh); }
 .crowd .sides { gap: 1.6vh 1.2vw; }
 
 .checkout.hint { color: var(--text-2); white-space: normal; }
+.checkout.doubles { font-size: 2.4vh; }
+/* « Tult. » lit in place of the title, as in the phone's header, every second round. */
+.title.tult b { color: var(--accent); }
+.title.tult { animation: pop 220ms cubic-bezier(.23, 1, .32, 1); display: inline-block; }
 /* The side in front: a crown before its name, gold as on the phone (the ink on the thrower's card). */
 .crown { width: calc(var(--u) * 4vh); height: calc(var(--u) * 4vh); flex: none; fill: var(--gold); }
 .side.current .crown { fill: var(--ink, #fff); }
@@ -165,6 +169,50 @@ body.netlify-badge #app { padding-bottom: calc(64px + 1.5vh); }
 .rating .mark { font-family: var(--display); font-weight: 900; font-size: 6vh; min-width: 7vw; text-align: center; color: var(--accent); }
 .rating .who { font-weight: 700; font-size: 3.2vh; }
 .rating .line { font-weight: 600; font-size: 2.4vh; color: var(--text-2); }
+
+/* The end as on the phone's results page (a v2 phone sends its report): the winner and the QR code on
+   the left, the marks and the match's figures on the right. One unit (--f) scales it all to fit. */
+.report { flex: 1; display: flex; gap: 2vw; min-height: 0; --f: 1; }
+.report .col { display: flex; flex-direction: column; gap: calc(var(--f) * 2.4vh); min-height: 0; min-width: 0; }
+.report .left { flex: 0.85; }
+.report .right { flex: 1.25; }
+.report .card { background: var(--surface); border-radius: 3vh; box-shadow: var(--raised); min-width: 0; }
+.report .hero { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--f) * 1.6vh); padding: calc(var(--f) * 3vh) 2vw; text-align: center; min-height: 0; }
+.report .faces { display: flex; gap: 1vw; }
+.report .face { position: relative; width: calc(var(--f) * 14vh); height: calc(var(--f) * 14vh); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: var(--display); font-weight: 900; font-size: calc(var(--f) * 5vh); flex: none; }
+.report .face img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.report .trophy { position: absolute; right: -0.4vh; bottom: -0.4vh; width: 38%; height: 38%; border-radius: 50%; background: var(--accent); border: 0.5vh solid var(--surface); display: flex; align-items: center; justify-content: center; }
+.report .trophy svg { width: 58%; height: 58%; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.report .over { font-weight: 700; font-size: calc(var(--f) * 2.6vh); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+.report .over.solo { color: var(--text-2); }
+.report h1 { font-family: var(--display); font-weight: 900; font-size: calc(var(--f) * 9vh); line-height: 1; letter-spacing: -.03em; }
+.report .legs { display: flex; gap: 2.4vw; justify-content: center; flex-wrap: wrap; }
+.report .legs div { text-align: center; } .report .legs b { font-family: var(--display); font-weight: 900; font-size: calc(var(--f) * 7vh); line-height: 1; display: block; }
+.report .legs span { font-weight: 700; font-size: calc(var(--f) * 2.2vh); color: var(--text-2); } .report .legs .w b { color: var(--accent); }
+.report .listing { font-weight: 700; font-size: calc(var(--f) * 2.6vh); color: var(--text-2); list-style: none; padding: 0; }
+.report .listing li:first-child { color: var(--accent); }
+.report .rec { font-weight: 700; font-size: calc(var(--f) * 2.4vh); } .report .rec small { display: block; font-weight: 600; color: var(--text-2); font-size: calc(var(--f) * 2vh); }
+.report .rec.beaten { color: var(--accent); }
+.report .notes { padding: calc(var(--f) * 2.2vh) 1.6vw; display: flex; flex-direction: column; gap: calc(var(--f) * 1.6vh); }
+.report .note { display: flex; gap: 1.4vw; align-items: center; }
+.report .note .mark { font-family: var(--display); font-weight: 900; font-size: calc(var(--f) * 5.4vh); min-width: 6vw; text-align: center; color: var(--accent); }
+.report .note .who { font-weight: 700; font-size: calc(var(--f) * 2.8vh); }
+.report .note .line { font-weight: 600; font-size: calc(var(--f) * 2.1vh); color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.report .tchips { display: flex; gap: .5vw; flex-wrap: wrap; justify-content: flex-end; max-width: 34%; }
+.report .tchip { font-weight: 700; font-size: calc(var(--f) * 2vh); padding: .4vh .8vw; border-radius: 99px; background: #E3F3E8; color: #1E7A44; white-space: nowrap; }
+.report .tchip.malus { background: #FBE3E3; color: var(--danger); }
+.report .table { padding: calc(var(--f) * 1.2vh) 1.6vw; flex: 1; min-height: 0; overflow: hidden; }
+.report table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+.report th, .report td { text-align: center; padding: calc(var(--f) * 1vh) .4vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.report th:first-child, .report td:first-child { text-align: left; width: 28%; }
+.report th { font-weight: 700; font-size: calc(var(--f) * 2.2vh); color: var(--text-2); }
+.report td { font-family: var(--display); font-weight: 900; font-size: calc(var(--f) * 3.4vh); border-top: 2px solid var(--border); font-variant-numeric: tabular-nums; }
+.report td:first-child { font-family: var(--body); font-weight: 700; font-size: calc(var(--f) * 2.3vh); color: var(--text-2); }
+.report td.best { color: var(--accent); }
+.report .qr { display: flex; align-items: center; gap: 1.4vw; padding: calc(var(--f) * 2vh) 1.6vw; }
+.report .qr svg { width: 17vh; height: 17vh; flex: none; border-radius: 1.2vh; box-shadow: 0 0 0 2px var(--border); }
+.report .qr p { font-weight: 700; font-size: 2.8vh; } .report .qr small { display: block; font-weight: 600; font-size: 2.1vh; color: var(--text-2); margin-top: .6vh; }
+.report .qr .photos { display: block; font-weight: 700; font-size: 2vh; color: var(--accent); margin-top: .6vh; }
 
 .idle { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vh; text-align: center; }
 .idle h1 { font-family: var(--display); font-weight: 900; font-size: 18vh; letter-spacing: -0.03em; }
@@ -394,14 +442,74 @@ function visitHtml(v) {
     return '<div class="slot' + (d ? ' full' : '') + '">' + (d ? esc(d) : '') + '</div>';
   }).join('');
   // The way to finish, or the phone's line when there is none; neither when the help is hidden on the phone.
-  var help = v.checkout ? '<div class="checkout">' + esc(v.checkout) + '</div>' : v.hint ? '<div class="checkout hint">' + esc(v.hint) + '</div>' : '';
+  var help = v.checkout ? '<div class="checkout">' + esc(v.checkout) + '</div>' + (v.doubles ? '<div class="checkout doubles">' + esc(v.doubles) + '</div>' : '')
+    : v.hint ? '<div class="checkout hint">' + esc(v.hint) + '</div>' : '';
   return '<div class="visit"><div class="who">' + esc(v.thrower) + help + '</div>' +
     '<div class="slots">' + slots + '</div>' +
     (v.total !== null && v.darts.length ? '<div class="total">' + v.total + '</div>' : '') + '</div>';
 }
 
+var TROPHY = '<svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg>';
+
+/** A QR code from the phone's modules (« 1 » dark), on white with its quiet zone. */
+function qrHtml(q) {
+  var n = Number(q.size);
+  if (!n || typeof q.bits !== 'string' || q.bits.length !== n * n || !/^[01]+$/.test(q.bits)) return '';
+  var d = '';
+  for (var i = 0; i < q.bits.length; i++) if (q.bits.charAt(i) === '1') d += 'M' + (i % n + 3) + ' ' + (Math.floor(i / n) + 3) + 'h1v1h-1z';
+  return '<svg viewBox="0 0 ' + (n + 6) + ' ' + (n + 6) + '" shape-rendering="crispEdges" aria-label="QR"><rect width="100%" height="100%" fill="#fff"/><path d="' + d + '" fill="#111"/></svg>';
+}
+
+/** A player as the report has them: their photo when the TV has it (sent for the board), else their emoji or initials. */
+function faceHtml(p, b, trophy) {
+  var side = (b.sides || []).filter(function (s) { return s.name === p.name && s.photo && photos[s.photo]; })[0];
+  var inner = side ? '<img src="' + photos[side.photo] + '" alt="">' : p.emoji ? esc(p.emoji) : initials(p.name);
+  var ink = /^#[0-9a-f]{6}$/i.test(p.color || '') ? p.color : '#5A5E67';
+  return '<div class="face" style="background:' + ink + ';color:#fff">' + inner + (trophy ? '<div class="trophy">' + TROPHY + '</div>' : '') + '</div>';
+}
+
+/** The end as on the phone's results page: a v2 phone's report, and its QR code once online. */
+function reportHtml(b) {
+  var r = b.final.report, q = b.final.qr;
+  var faces = '<div class="faces">' + (r.hero || []).slice(0, 3).map(function (p, i) { return faceHtml(p, b, !r.solo && i === 0); }).join('') + '</div>';
+  var legs = r.score && r.score.length > 1 ? '<div class="legs">' + r.score.map(function (s) { return '<div' + (s.won ? ' class="w"' : '') + '><b>' + esc(s.value) + '</b><span>' + esc(s.name) + '</span></div>'; }).join('') + '</div>' : '';
+  var ranking = r.ranking && r.ranking.length ? '<ol class="listing">' + r.ranking.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>' : '';
+  var records = (r.records || []).map(function (x) { return '<div class="rec' + (x.beaten ? ' beaten' : '') + '">' + esc(x.text) + '<small>' + esc(x.detail) + '</small></div>'; }).join('');
+  var hero = '<div class="card hero">' + faces + '<div class="over' + (r.solo ? ' solo' : '') + '">' + esc(r.heading) + '</div><h1>' + esc(r.winner) + '</h1>' + legs + ranking + records + '</div>';
+  var qr = q && qrHtml(q) ? '<div class="card qr">' + qrHtml(q) + '<div><p>' + esc(q.title) + '</p><small>' + esc(q.help) + '</small>' + (q.photos ? '<span class="photos">' + esc(q.photos) + '</span>' : '') + '</div></div>' : '';
+  var notes = (r.ratings || []).length ? '<div class="card notes">' + r.ratings.map(function (x) {
+    var chips = (x.titles || []).map(function (c) { return '<span class="tchip' + (c.malus ? ' malus' : '') + '">' + esc(c.label) + '</span>'; }).join('');
+    return '<div class="note"><div class="mark">' + esc(x.rating) + '</div><div style="flex:1;min-width:0"><div class="who">' + esc(x.person.name) + '</div><div class="line">' + esc(x.line) + '</div></div>' + (chips ? '<div class="tchips">' + chips + '</div>' : '') + '</div>';
+  }).join('') + '</div>' : '';
+  var t = r.table || { players: [], rows: [] };
+  // The first rows of the phone's table: the TV keeps them readable rather than all of them small.
+  var rows = (t.rows || []).slice(0, r.solo ? 8 : 6);
+  var table = rows.length ? '<div class="card table"><table><tr><th></th>' + t.players.map(function (p) { return '<th>' + esc(p.name) + '</th>'; }).join('') + '</tr>' +
+    rows.map(function (row) { return '<tr><td>' + esc(row.label) + '</td>' + row.values.map(function (v, i) { return '<td' + (i === row.best ? ' class="best"' : '') + '>' + esc(v) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div>' : '';
+  return '<div class="report"><div class="col left">' + hero + qr + '</div><div class="col right">' + notes + table + '</div></div>';
+}
+
+/** Sets the report's unit to the biggest at which nothing overflows its column. */
+function fitReport() {
+  var el = document.querySelector('.report');
+  if (!el) return;
+  var cols = el.querySelectorAll('.col, .card');
+  var overflows = function () {
+    for (var i = 0; i < cols.length; i++) if (cols[i].scrollHeight > cols[i].clientHeight + 1 || cols[i].scrollWidth > cols[i].clientWidth + 1) return true;
+    return false;
+  };
+  var lo = 0.45, hi = 1.1;
+  for (var k = 0; k < 8; k++) {
+    var mid = (lo + hi) / 2;
+    el.style.setProperty('--f', String(mid));
+    if (overflows()) hi = mid; else lo = mid;
+  }
+  el.style.setProperty('--f', String(lo));
+}
+
 function finalHtml(b) {
   var f = b.final;
+  if (f.report && f.report.v === 1) return reportHtml(b);
   var ranking = f.ranking.length ? '<ol>' + f.ranking.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ol>' : '';
   var ratings = f.ratings.map(function (r) {
     return '<div class="rating"><div class="mark">' + esc(r.rating) + '</div><div><div class="who">' + esc(r.name) + '</div><div class="line">' + esc(r.line) + '</div></div></div>';
@@ -473,7 +581,8 @@ function render(b) {
   if (!b || (b.v !== 1 && b.v !== 2) || !Array.isArray(b.sides)) return;
   var app = document.getElementById('app');
   var n = b.sides.length;
-  var head = '<div class="head"><div><span class="title">' + esc(b.title) + '</span> <span class="sub">' + esc(b.subtitle) + '</span></div>' +
+  var title = b.tult && !b.final ? '<span class="title tult">Tult<b>.</b></span>' : '<span class="title">' + esc(b.title) + '</span>';
+  var head = '<div class="head"><div>' + title + ' <span class="sub">' + esc(b.subtitle) + '</span></div>' +
     (b.final ? '' : routeHtml(b.route)) + (b.final ? '' : clocksHtml(b)) + '<div class="brand">Tult<b>.</b></div></div>';
   // The message takes the visit bar's place while it shows: the cards fit around it, nothing covers the scores.
   var foot = moment ? momentHtml() : b.final ? '' : visitHtml(b.visit);
@@ -485,6 +594,7 @@ function render(b) {
   shown = b;
   tick();
   fit();
+  fitReport();
 }
 
 /** A board from the phone: its clock's gap taken, its message, then drawn. */
@@ -567,8 +677,8 @@ function keepAwake() {
 keepAwake();
 if (EN) document.getElementById('waiting').textContent = 'Waiting for the game…';
 // The fonts arrive after the first board, and a TV can change size: the cards are fitted again.
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
-window.addEventListener('resize', fit);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fit(); fitReport(); });
+window.addEventListener('resize', function () { fit(); fitReport(); });
 
 var demo = /[?&]demo/.test(location.search);
 if (!demo && window.cast && cast.framework) {
@@ -675,7 +785,33 @@ if (!demo && window.cast && cast.framework) {
       { name: 'David', rating: '7', line: 'Montée en puissance au fil de la partie.' },
       { name: 'Bob', rating: '5', line: 'La prochaine sera la bonne.' },
     ] };
-    sample.subtitle = '';
+    sample.subtitle = '2 manches à 1';
+    // ?demo&final&report: a v2 phone's report, its QR code (random modules here) and photos.
+    if (/report/.test(location.search)) {
+      var bits = '';
+      for (var i = 0; i < 625; i++) bits += ((i * 7919) % 13 < 6) ? '1' : '0';
+      var person = function (k) { return { name: sample.sides[k].name, color: sample.sides[k].color, emoji: k === 2 ? '🎯' : null }; };
+      sample.final.title = null;
+      sample.final.report = {
+        v: 1, title: '501', date: '2 décembre 2026', heading: 'Victoire', winner: 'Alice', solo: false, hero: [person(0)],
+        score: [{ name: 'Alice', value: 2, won: true }, { name: 'David', value: 1, won: false }, { name: 'Bob', value: 0, won: false }], scoreLine: '2 manches à 1',
+        ratings: [
+          { person: person(0), rating: '8,5', line: 'A conclu avec un finish de 81, bravo !', titles: [{ label: 'Star du match', malus: false }, { label: 'Gros poisson', malus: false }] },
+          { person: person(1), rating: '7', line: 'Montée en puissance au fil de la partie.', titles: [{ label: 'Régulier', malus: false }] },
+          { person: person(2), rating: '5', line: 'La prochaine sera la bonne.', titles: [{ label: 'Réveille-toi', malus: true }] },
+        ],
+        ranking: [], records: [],
+        table: { players: [person(0), person(1), person(2)], rows: [
+          { label: 'Moyenne', values: ['58,4', '52,1', '39,4'], details: [null, null, null], best: 0 },
+          { label: '9 premières', values: ['64,0', '55,3', '41,2'], details: [null, null, null], best: 0 },
+          { label: 'Au double', values: ['38 %', '25 %', '10 %'], details: [null, null, null], best: 0 },
+          { label: 'Plus grosse volée', values: ['140', '100', '81'], details: [null, null, null], best: 0 },
+          { label: 'Fléchettes', values: ['48', '54', '57'], details: [null, null, null], best: null },
+        ] },
+        labels: { ratings: 'Notes', titles: 'Titres', stats: 'Stats du match', ranking: 'Classement', records: 'Records' },
+      };
+      sample.final.qr = { url: 'https://tult.app/bilan/K7Q3-2MXA', size: 25, bits: bits, title: 'Le bilan sur ton téléphone', help: 'Scanne avec l’appareil photo · 7 jours', photos: 'Avec les 4 photos de la partie' };
+    }
   }
   // ?demo&crown: the side in front; ?demo&nohelp: the finish help hidden on the phone; ?demo&hint: no finish.
   if (/crown/.test(location.search)) sample.sides[0].leader = true;
