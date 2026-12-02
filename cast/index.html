@@ -181,6 +181,10 @@ body.netlify-badge #app { padding-bottom: calc(64px + 1.5vh); }
 .report .faces { display: flex; gap: 1vw; }
 .report .face { position: relative; width: calc(var(--f) * 14vh); height: calc(var(--f) * 14vh); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: var(--display); font-weight: 900; font-size: calc(var(--f) * 5vh); flex: none; }
 .report .face img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+/* The players' faces beside their marks and over their column: their photo, or their emoji or initials. */
+.report .face.small { width: calc(var(--f) * 6vh); height: calc(var(--f) * 6vh); font-size: calc(var(--f) * 2.4vh); }
+.report th .face.small { width: calc(var(--f) * 4.4vh); height: calc(var(--f) * 4.4vh); font-size: calc(var(--f) * 1.8vh); }
+.report .th { display: flex; flex-direction: column; align-items: center; gap: .6vh; } .report .th span { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .report .trophy { position: absolute; right: -0.4vh; bottom: -0.4vh; width: 38%; height: 38%; border-radius: 50%; background: var(--accent); border: 0.5vh solid var(--surface); display: flex; align-items: center; justify-content: center; }
 .report .trophy svg { width: 58%; height: 58%; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .report .over { font-weight: 700; font-size: calc(var(--f) * 2.6vh); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
@@ -414,7 +418,8 @@ function sideHtml(s, n, b) {
 
 /** The figures of the whole game and the last visits, newest first. */
 function extraHtml(s, b) {
-  var stats = (s.stats || []).map(function (x) {
+  // From five sides, the first two figures (the average, then the best visit): the cards are small.
+  var stats = (s.stats || []).slice(0, (b.sides || []).length > 4 ? 2 : 4).map(function (x) {
     return '<div class="stat"><span class="k">' + esc(x.label) + '</span><span class="v">' + esc(x.value) + '</span></div>';
   }).join('');
   var recent = '';
@@ -461,11 +466,18 @@ function qrHtml(q) {
 }
 
 /** A player as the report has them: their photo when the TV has it (sent for the board), else their emoji or initials. */
-function faceHtml(p, b, trophy) {
-  var side = (b.sides || []).filter(function (s) { return s.name === p.name && s.photo && photos[s.photo]; })[0];
-  var inner = side ? '<img src="' + photos[side.photo] + '" alt="">' : p.emoji ? esc(p.emoji) : initials(p.name);
+function faceHtml(p, b, trophy, small) {
+  // The player's photo the phone sent: by the report's faces (each player, teams too), else by their side.
+  var face = (b.final && b.final.faces || []).filter(function (f) { return f.name === p.name; })[0];
+  var key = face && face.photo && photos[face.photo] ? face.photo : null;
+  if (!key) {
+    var side = (b.sides || []).filter(function (s) { return s.name === p.name && s.photo && photos[s.photo]; })[0];
+    key = side ? side.photo : null;
+  }
+  var emoji = p.emoji || (face && face.emoji);
+  var inner = key ? '<img src="' + photos[key] + '" alt="">' : emoji ? esc(emoji) : initials(p.name);
   var ink = /^#[0-9a-f]{6}$/i.test(p.color || '') ? p.color : '#5A5E67';
-  return '<div class="face" style="background:' + ink + ';color:#fff">' + inner + (trophy ? '<div class="trophy">' + TROPHY + '</div>' : '') + '</div>';
+  return '<div class="face' + (small ? ' small' : '') + '" style="background:' + ink + ';color:#fff">' + inner + (trophy ? '<div class="trophy">' + TROPHY + '</div>' : '') + '</div>';
 }
 
 /** The end as on the phone's results page: a v2 phone's report, and its QR code once online. */
@@ -479,12 +491,12 @@ function reportHtml(b) {
   var qr = q && qrHtml(q) ? '<div class="card qr">' + qrHtml(q) + '<div><p>' + esc(q.title) + '</p><small>' + esc(q.help) + '</small>' + (q.photos ? '<span class="photos">' + esc(q.photos) + '</span>' : '') + '</div></div>' : '';
   var notes = (r.ratings || []).length ? '<div class="card notes">' + r.ratings.map(function (x) {
     var chips = (x.titles || []).map(function (c) { return '<span class="tchip' + (c.malus ? ' malus' : '') + '">' + esc(c.label) + '</span>'; }).join('');
-    return '<div class="note"><div class="mark">' + esc(x.rating) + '</div><div style="flex:1;min-width:0"><div class="who">' + esc(x.person.name) + '</div><div class="line">' + esc(x.line) + '</div></div>' + (chips ? '<div class="tchips">' + chips + '</div>' : '') + '</div>';
+    return '<div class="note"><div class="mark">' + esc(x.rating) + '</div>' + faceHtml(x.person, b, false, true) + '<div style="flex:1;min-width:0"><div class="who">' + esc(x.person.name) + '</div><div class="line">' + esc(x.line) + '</div></div>' + (chips ? '<div class="tchips">' + chips + '</div>' : '') + '</div>';
   }).join('') + '</div>' : '';
   var t = r.table || { players: [], rows: [] };
   // The first rows of the phone's table: the TV keeps them readable rather than all of them small.
   var rows = (t.rows || []).slice(0, r.solo ? 8 : 6);
-  var table = rows.length ? '<div class="card table"><table><tr><th></th>' + t.players.map(function (p) { return '<th>' + esc(p.name) + '</th>'; }).join('') + '</tr>' +
+  var table = rows.length ? '<div class="card table"><table><tr><th></th>' + t.players.map(function (p) { return '<th><div class="th">' + faceHtml(p, b, false, true) + '<span>' + esc(p.name) + '</span></div></th>'; }).join('') + '</tr>' +
     rows.map(function (row) { return '<tr><td>' + esc(row.label) + '</td>' + row.values.map(function (v, i) { return '<td' + (i === row.best ? ' class="best"' : '') + '>' + esc(v) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div>' : '';
   return '<div class="report"><div class="col left">' + hero + qr + '</div><div class="col right">' + notes + table + '</div></div>';
 }
@@ -738,7 +750,7 @@ if (!demo && window.cast && cast.framework) {
       return Object.assign(side, { figure: String([104, 87, 152, 61, 98, 120, 75, 43][i]),
         stats: stat(['Réussite', ['38 %', '30 %', '45 %', '22 %'][i % 4]], ['Fléchettes', String(12 + i)]), recent: [['30', '÷2', '32'], ['15', '16', '÷2'], ['45', '32', '40']][i % 3] });
     }
-    return Object.assign(side, { figure: String(501 - i * 37 - 120), stats: stat(['Moyenne', ['48,7', '52,1', '39,4'][i % 3]], ['Fléchettes', String(41 + i)]), recent: [['45', '60', '81'], ['100', 'Bust', '41'], ['26', '41', '45']][i % 3] });
+    return Object.assign(side, { figure: String(501 - i * 37 - 120), stats: stat(['Moyenne', ['48,7', '52,1', '39,4'][i % 3]], ['Top volée', ['140', '100', '81'][i % 3]]).concat([{ label: 'Fléchettes', value: String(41 + i) }, { label: 'Au double', value: ['33 %', '25 %', '—'][i % 3] }]), recent: [['45', '60', '81'], ['100', 'Bust', '41'], ['26', '41', '45']][i % 3] });
   });
   // A photo for the first player (drawn here, the phone sends a real one) and an emoji for the third.
   var canvas = document.createElement('canvas');
@@ -810,6 +822,7 @@ if (!demo && window.cast && cast.framework) {
         ] },
         labels: { ratings: 'Notes', titles: 'Titres', stats: 'Stats du match', ranking: 'Classement', records: 'Records' },
       };
+      sample.final.faces = [{ name: 'Alice', photo: 'demo-photo', emoji: null }, { name: 'David', photo: null, emoji: null }, { name: 'Bob', photo: null, emoji: '🎯' }];
       sample.final.qr = { url: 'https://tult.app/bilan/K7Q3-2MXA', size: 25, bits: bits, title: 'Le bilan sur ton téléphone', help: 'Scanne avec l’appareil photo · 7 jours', photos: 'Avec les 4 photos de la partie' };
     }
   }
